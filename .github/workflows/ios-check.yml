@@ -17,11 +17,10 @@ concurrency:
 jobs:
   test:
     name: PourMark device archive and simulator tests
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       APP: PourMark
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
