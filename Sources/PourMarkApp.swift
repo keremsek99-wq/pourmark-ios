@@ -143,6 +143,7 @@ struct JobShelf: View {
     @State private var jobs: [Pour] = []
     @State private var search = ""
     @State private var draft: EditorDraft?
+    @State private var pricedAt: Date?
     @State private var deleting: Pour?
     @State private var issue: String?
     @State private var loaded = false
@@ -217,14 +218,19 @@ struct JobShelf: View {
                 if loaded { actions }
             }
             .task { if !loaded { read() } }
-            .fullScreenCover(item: $draft) { current in
+            .fullScreenCover(item: $draft, onDismiss: {
+                if let pricedAt {
+                    self.pricedAt = nil
+                    ReviewMilestone.record(completions: [pricedAt])
+                }
+            }) { current in
                 EstimateEditor(initial: current.job, startWithCosts: current.startWithCosts) { edited in
                     var saved = jobs
                     let completed = try store.save(edited, in: &saved)
                     jobs = saved
                     search = ""
                     quickOpen = false
-                    if completed { ReviewMilestone.record() }
+                    if completed { pricedAt = Date() }
                 }
             }
             .confirmationDialog("Delete estimate?", isPresented: Binding(
