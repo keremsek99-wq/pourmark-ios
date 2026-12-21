@@ -2,7 +2,7 @@
 
 [![iOS tests](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml/badge.svg)](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml)
 
-SwiftUI · iPhone · iOS 17+ · 0.5.0 (5)
+SwiftUI · iPhone · iOS 17+ · 0.6.0 (6)
 
 PourMark combines concrete sections into one estimate. It handles US and metric dimensions, waste allowances, ready-mix minimums, order increments, bag yields and delivery charges.
 
@@ -12,7 +12,13 @@ PourMark combines concrete sections into one estimate. It handles US and metric 
 2. The slab needs 2 yd³ net. Tap **Continue with 2.2 yd³** to open **Costs**. The quantity includes the allowance and precedes supplier minimums and rounding.
 3. Enter **Job name (required to save)**, choose **Ready-mix** and enter **Rate per yd³**. Add delivery or labor as needed. Tap **Quote details** to review the total, then **Save**.
 
-On return, open a job under **Saved estimates** or tap **Quick pour** for a fresh calculation. Estimates, target pricing, up to 20 revisions per job and both PDF formats are free.
+## Resume or price the next job
+
+The **Last saved** card opens the latest valid job made with your own measurements. Select **Add supply rate** to finish pricing or **Review quote** to check the current client total and preview the PDF. The order reflects supplier minimums and rounding or the whole bag count. Search includes the highlighted job. Examples stay in the list.
+
+Choose **New job with these rates** to start a separate estimate with the same units, prices, supplier terms and markup. Check delivery and minimums for the new site. Client and business details, logos, sections, labor, saved bids and revisions stay with the original. **Quick pour** starts fresh after a calculator job is saved, keeping only the unit system.
+
+Estimates, target pricing, up to 20 revisions per job and both PDF formats are free.
 
 Jobs stay on the device. Client PDFs hide internal costs and markup. Check the report type before sharing. Each estimate covers one mix and delivery in USD before tax.
 
@@ -22,11 +28,15 @@ In **Costs**, tap **Compare supplier bids**. Switch between **Compare before del
 
 A one-time Pro purchase lets you compare up to ten ready-mix offers per job. Applying a bid to the working estimate requires confirmation.
 
+A pending approval stays visible when you close and reopen the offer during the session. If a request was declined, the recheck only looks for existing access. It does not initiate another purchase.
+
 ## Run locally
 
 1. Open [PourMark.xcodeproj](PourMark.xcodeproj) in Xcode on macOS. Select the **PourMark** scheme and an iPhone simulator running iOS 17 or later.
 2. Press **⌘R** to run or **⌘U** to run the [XCTest suite](Tests).
 3. To simulate the one-time purchase, open **Edit Scheme → Run → Options → StoreKit Configuration** and select [Pro.storekit](Pro.storekit). Use **Restore purchases** to check access after relaunch.
+
+For a return visit in an iOS Simulator Debug build, add `--preview-return` under **Edit Scheme → Run → Arguments**. This uses fictional jobs in a temporary folder and leaves your regular jobs untouched. Remove the argument to see your own jobs again.
 
 Open the downloaded [Turkish browser demo](preview/PourMark.html) with JavaScript enabled. It stores data separately from the iOS app.
 
@@ -34,13 +44,13 @@ Open the downloaded [Turkish browser demo](preview/PourMark.html) with JavaScrip
 
 Only the first priced save of a job counts. Quantity-only saves, later revisions of an already priced job and jobs based on examples are excluded. The app checks eligibility when you close the editor.
 
-The [review logic](Sources/ProAccess.swift) requires four completions at least 30 seconds apart and 24 hours since the first. It waits for a quiet moment with no keyboard, modal or purchase in progress. Requests are limited to one per version, at least 120 days apart, and three per rolling year. StoreKit decides whether to show a prompt. TestFlight suppresses it.
+The [review logic](Sources/ProAccess.swift) requires four completions at least 30 seconds apart and 24 hours since the first. It pauses for 15 minutes in the current session after viewing an offer or interacting with checkout and waits for a quiet moment with no keyboard, modal or purchase in progress. Requests are limited to one per version, at least 120 days apart, and three per rolling year. StoreKit decides whether to show a prompt. TestFlight suppresses it.
 
 ## Checks
 
 Run `python3 tools/check.py` to validate the project and StoreKit settings. Test the browser demo with `node --test tools/*.test.cjs` on Node.js 22+.
 
-On pushes and pull requests to `main`, the [iOS workflow](.github/workflows/ios-check.yml) runs both checks, verifies an unsigned iPhone Release archive and runs XCTest on a simulator. The `PourMark-launch` artifact keeps two screenshots for 14 days. `PourMark.png` shows first launch and `PourMark-pro.png` shows the Pro example. To open that screen directly, pass `--preview-pro` to a Debug build in Simulator.
+On pushes and pull requests to `main`, the [iOS workflow](.github/workflows/ios-check.yml) runs both checks, verifies an unsigned iPhone Release archive and runs XCTest on a simulator. The `PourMark-launch` artifact keeps three screenshots for 14 days. `PourMark.png` shows first launch, `PourMark-return.png` shows a return visit and `PourMark-pro.png` shows the Pro example. To open that screen directly, pass `--preview-pro` to a Debug build in Simulator.
 
 ## Release checks and internal testing
 

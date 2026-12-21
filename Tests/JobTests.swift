@@ -2,6 +2,104 @@ import XCTest
 @testable import PourMark
 
 final class JobTests: XCTestCase {
+    func testReturnSkipsExamplesAndInvalidRecordsAndRespectsSearch() throws {
+        var unpriced = Pour()
+        unpriced.title = "Workshop"
+        unpriced.lines = [PourLine(first: 3, second: 2, depth: 0.1)]
+        var older = unpriced.duplicateEstimate()
+        older.bulkPerM3 = 120
+        older.updated = Date.distantFuture
+        let jobs = [Pour.siteExample, Pour(), unpriced, older]
+        let recent = try XCTUnwrap(RecentEstimate(jobs: jobs))
+        XCTAssertEqual(recent.job.id, unpriced.id)
+        XCTAssertEqual(recent.stage, .costs)
+        XCTAssertNil(RecentEstimate(jobs: jobs, search: "work"))
+        XCTAssertNil(RecentEstimate(jobs: [.siteExample, .example, Pour()]))
+        XCTAssertNil(RecentEstimate(jobs: []))
+    }
+
+    func testReturnUsesCurrentPurchaseAndWorkingPriceAfterRelaunch() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = JobStore(directory: directory)
+        var jobs: [Pour] = []
+        var job = Pour()
+        job.title = "Pool"
+        job.units = .metric
+        job.lines = [PourLine(first: 5, second: 2, depth: 0.1, wastePercent: 0)]
+        job.minimumM3 = 2.1
+        job.incrementM3 = 0.5
+        job.bulkPerM3 = 160
+        job.bagCost = 8
+        job.yieldM3 = 0.02
+        job = try job.savingRevision { _ in }
+        job.bulkPerM3 = 120
+        try store.save(job, in: &jobs)
+        var recent = try XCTUnwrap(RecentEstimate(jobs: store.load()))
+        XCTAssertEqual(recent.stage, .quote)
+        XCTAssertEqual(recent.purchase, "2.5 m³ billed")
+        XCTAssertEqual(recent.estimate.total, 300)
+        XCTAssertEqual(recent.job.revisions.last?.total, 400)
+        job.supply = .bag
+        try store.save(job, in: &jobs)
+        recent = try XCTUnwrap(RecentEstimate(jobs: store.load()))
+        XCTAssertEqual(recent.purchase, "50 bags")
+        XCTAssertEqual(recent.estimate.total, 400)
+        job.bagCost = 0
+        try store.save(job, in: &jobs)
+        XCTAssertEqual(RecentEstimate(jobs: try store.load())?.stage, .costs)
+    }
+
+    func testRateTemplateTransfersTermsWithoutAClientOrExistingJob() throws {
+        var job = Pour.siteExample
+        job.logo = Data([1, 2, 3])
+        job.firstQuoteSaved = true
+        job = try job.savingRevision { _ in }
+        var blank = job.rateTemplate()
+        XCTAssertNotEqual(blank.id, job.id)
+        XCTAssertEqual(blank.rate, job.rate)
+        XCTAssertEqual(blank.minimumM3, job.minimumM3)
+        XCTAssertEqual(blank.incrementM3, job.incrementM3)
+        XCTAssertEqual(blank.deliveryCost, job.deliveryCost)
+        XCTAssertEqual(blank.markupPercent, job.markupPercent)
+        XCTAssertEqual(blank.units, job.units)
+        XCTAssertEqual(blank.bagCost, job.bagCost)
+        XCTAssertEqual(blank.yieldM3, job.yieldM3)
+        XCTAssertEqual(blank.barCost, job.barCost)
+        XCTAssertEqual(blank.panelCost, job.panelCost)
+        XCTAssertTrue(blank.title.isEmpty && blank.client.isEmpty && blank.contractor.isEmpty)
+        XCTAssertTrue(blank.bids.isEmpty && blank.revisions.isEmpty)
+        XCTAssertNil(blank.logo)
+        XCTAssertNil(blank.firstQuoteSaved)
+        XCTAssertTrue(blank.isExample)
+        XCTAssertNil(blank.first)
+        XCTAssertEqual(blank.lines.count, 1)
+        XCTAssertEqual(blank.laborCost, 0)
+        XCTAssertEqual(blank.bars, 0)
+        XCTAssertEqual(blank.panels, 0)
+        XCTAssertThrowsError(try blank.checked())
+        blank.title = "Second job"
+        blank.lines = [PourLine(first: 1, second: 1, depth: 1)]
+        XCTAssertNoThrow(try blank.checked())
+        XCTAssertEqual(job.lines.count, 3)
+        XCTAssertEqual(job.revisions.count, 1)
+        XCTAssertEqual(job.bids.count, 3)
+    }
+
+    func testFreshCalculatorKeepsUnitsOnly() throws {
+        var previous = QuickPour(units: .metric)
+        previous.line.first = 8
+        previous.includeRate = true
+        previous.ratePerM3 = 100
+        let saved = try previous.estimateDraft()
+        let next = QuickPour(units: saved.units)
+        XCTAssertEqual(next.units, .metric)
+        XCTAssertTrue(next.sampleSize)
+        XCTAssertFalse(next.includeRate)
+        XCTAssertNil(next.ratePerM3)
+        XCTAssertNotEqual(next.line.first, previous.line.first)
+    }
+
     func testQuickSlabShowsRealVolumeWithoutAssumingPricesOrSaving() throws {
         let quick = QuickPour()
         let first = try quick.estimateDraft()

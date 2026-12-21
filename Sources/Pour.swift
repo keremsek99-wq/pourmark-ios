@@ -221,6 +221,23 @@ struct Pour: Codable, Equatable, Identifiable {
         return copy
     }
 
+    /// Only pricing inputs are portable between clients. Keep the original
+    /// SI values so display preferences never introduce a second rounding.
+    func rateTemplate() -> Pour {
+        var blank = Pour()
+        blank.units = units
+        blank.supply = supply
+        blank.yieldM3 = yieldM3
+        blank.bulkPerM3 = bulkPerM3
+        blank.bagCost = bagCost
+        blank.supplierTerms = supplierTerms
+        blank.barCost = barCost
+        blank.panelCost = panelCost
+        blank.markupPercent = markupPercent
+        if isExample { blank.sampleOrigin = true }
+        return blank
+    }
+
     mutating func restoreRevision(_ number: Int) throws {
         var original = try frozenQuote(number)
         original.supplierBids = supplierBids

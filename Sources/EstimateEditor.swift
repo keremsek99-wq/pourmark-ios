@@ -2,7 +2,7 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-private enum Stage: String, CaseIterable, Identifiable {
+enum EstimateStage: String, CaseIterable, Identifiable {
     case measure = "Sections"
     case costs = "Costs"
     case quote = "Quote"
@@ -12,8 +12,9 @@ private enum Stage: String, CaseIterable, Identifiable {
 struct EstimateEditor: View {
     @State private var lastSaved: Pour
     let save: (Pour) throws -> Void
+    private let reusedRates: Bool
     @State private var job: Pour
-    @State private var stage = Stage.measure
+    @State private var stage: EstimateStage
     @State private var issue: String?
     @State private var closing = false
     @State private var editing: SectionDraft?
@@ -23,10 +24,12 @@ struct EstimateEditor: View {
     @State private var showHistory = false
     @Environment(\.dismiss) private var dismiss
 
-    init(initial: Pour, startWithCosts: Bool = false, save: @escaping (Pour) throws -> Void) {
+    init(initial: Pour, start: EstimateStage = .measure, reusedRates: Bool = false,
+         save: @escaping (Pour) throws -> Void) {
         _lastSaved = State(initialValue: initial)
-        _stage = State(initialValue: startWithCosts ? .costs : .measure)
+        _stage = State(initialValue: start)
         self.save = save
+        self.reusedRates = reusedRates
         _job = State(initialValue: initial)
     }
 
@@ -38,10 +41,21 @@ struct EstimateEditor: View {
         NavigationStack {
             VStack(spacing: 0) {
                 Picker("Estimate stage", selection: $stage) {
-                    ForEach(Stage.allCases) { item in Text(item.rawValue).tag(item) }
+                    ForEach(EstimateStage.allCases) { item in Text(item.rawValue).tag(item) }
                 }.pickerStyle(.segmented).padding(.horizontal).padding(.vertical, 9)
                 Form {
                     Section { summary }.listRowInsets(EdgeInsets()).listRowBackground(Color.planInk)
+                    if reusedRates && lastSaved.cleanTitle.isEmpty && stage != .costs {
+                        Section {
+                            Button {
+                                clearFocus()
+                                stage = .costs
+                            } label: {
+                                Label("Check copied rates, delivery and markup", systemImage: "checklist")
+                                    .font(.subheadline.bold())
+                            }
+                        }
+                    }
                     switch stage {
                     case .measure: measure
                     case .costs:

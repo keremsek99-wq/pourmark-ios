@@ -97,6 +97,10 @@ struct QuickPour {
     var includeRate = false
     var ratePerM3: Double?
 
+    init(units: PourUnits = .us) {
+        self.units = units
+    }
+
     var line: PourLine {
         get {
             switch kind {
@@ -133,10 +137,37 @@ struct QuickPour {
     }
 }
 
+/// Saved jobs are ordered by the last successful write. Clock changes must
+/// not bring back an older estimate. Examples stay in the list for reference.
+struct RecentEstimate {
+    let job: Pour
+    let estimate: Estimate
+    let stage: EstimateStage
+
+    init?(jobs: [Pour], search: String = "") {
+        guard search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        for candidate in jobs where !candidate.isExample {
+            guard let value = try? candidate.checked() else { continue }
+            job = candidate
+            estimate = value
+            stage = (candidate.rate ?? 0) > 0 && value.total > 0 ? .quote : .costs
+            return
+        }
+        return nil
+    }
+
+    var purchase: String {
+        if job.supply == .bag { return "\(estimate.bags) bags" }
+        return "\(valueText(estimate.truckM3 / job.units.cubicMetresPerBulk)) \(job.units.bulk) billed"
+    }
+}
+
 struct JobShelf: View {
     private struct EditorDraft: Identifiable {
         let job: Pour
-        var startWithCosts = false
+        var start: EstimateStage = .measure
+        var fromCalculator = false
+        var reusedRates = false
         var id: UUID { job.id }
     }
 
@@ -149,13 +180,41 @@ struct JobShelf: View {
     @State private var loaded = false
     @State private var quick = QuickPour()
     @State private var quickOpen = false
-    private let store = JobStore()
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private static let shelfStore: JobStore = {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--preview-return") {
+            // Isolate every read, edit and delete from any saved simulator jobs.
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let store = JobStore(directory: directory)
+            var patio = Pour()
+            patio.title = "Courtyard slab"
+            patio.client = "Westfield Studio"
+            patio.updated = Date(timeIntervalSince1970: 1_797_336_000)
+            patio.lines = [PourLine(first: 18 * 0.3048, second: 9 * 0.3048, depth: 4 * 0.0254)]
+            patio.bulkPerM3 = 150 / patio.units.cubicMetresPerBulk
+            patio.minimumM3 = 3 * patio.units.cubicMetresPerBulk
+            patio.deliveryCost = 65
+            patio.laborCost = 425
+            patio.markupPercent = 15
+            patio.firstQuoteSaved = true
+            var posts = Pour()
+            posts.title = "Garden gate"
+            posts.updated = patio.updated.addingTimeInterval(-86400)
+            posts.lines = [PourLine(shape: .column, first: 1, second: 0.3, count: 4)]
+            try? store.write([patio, posts])
+            return store
+        }
+        #endif
+        return JobStore()
+    }()
+    private var store: JobStore { Self.shelfStore }
     private var calculatorActive: Bool { loaded && (jobs.isEmpty || quickOpen) }
 
     private var visible: [Pour] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if query.isEmpty { return jobs }
         return jobs.filter { job in
-            if query.isEmpty { return true }
             let sections = job.lines.map { "\($0.displayName) \($0.shape.rawValue)" }
             return ([job.title, job.client, job.contractor] + sections).joined(separator: " ")
                 .localizedCaseInsensitiveContains(query)
@@ -171,27 +230,7 @@ struct JobShelf: View {
                     } else if !loaded {
                         Button("Reload saved jobs") { read() }.buttonStyle(.bordered)
                     } else {
-                        HStack {
-                            Text("Saved estimates").font(.headline)
-                            Spacer()
-                            Text("\(visible.count)").monospacedDigit()
-                        }.foregroundStyle(.secondary)
-                        HStack(spacing: 9) {
-                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                            TextField("Find jobs, clients or sections", text: $search)
-                                .autocorrectionDisabled().submitLabel(.search)
-                            if !search.isEmpty {
-                                Button { search = "" } label: {
-                                    Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
-                                }.accessibilityLabel("Clear search")
-                            }
-                        }
-                        .padding(.horizontal, 12).frame(minHeight: 46)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 14))
-                        if visible.isEmpty {
-                            ContentUnavailableView.search(text: search)
-                        }
-                        ForEach(visible) { job in jobRow(job) }
+                        savedList
                     }
                 }.padding()
             }
@@ -224,12 +263,13 @@ struct JobShelf: View {
                     ReviewMilestone.record(completions: [pricedAt])
                 }
             }) { current in
-                EstimateEditor(initial: current.job, startWithCosts: current.startWithCosts) { edited in
+                EstimateEditor(initial: current.job, start: current.start, reusedRates: current.reusedRates) { edited in
                     var saved = jobs
                     let completed = try store.save(edited, in: &saved)
                     jobs = saved
                     search = ""
                     quickOpen = false
+                    if current.fromCalculator { quick = QuickPour(units: edited.units) }
                     if completed { pricedAt = Date() }
                 }
             }
@@ -264,7 +304,7 @@ struct JobShelf: View {
                     clearFocus()
                     do {
                         let item = try quick.estimateDraft()
-                        draft = EditorDraft(job: item, startWithCosts: true)
+                        draft = EditorDraft(job: item, start: .costs, fromCalculator: true)
                     } catch { issue = error.localizedDescription }
                 } label: {
                     Label(continueTitle, systemImage: "arrow.right")
@@ -291,21 +331,120 @@ struct JobShelf: View {
         }.padding(.horizontal, 16).padding(.vertical, 8).background(.regularMaterial)
     }
 
+    @ViewBuilder private var savedList: some View {
+        let recent = RecentEstimate(jobs: jobs, search: search)
+        let remaining = visible.filter { $0.id != recent?.job.id }
+        if jobs.count > 1 || !search.isEmpty {
+            HStack(spacing: 9) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Find jobs, clients or sections", text: $search)
+                    .autocorrectionDisabled().submitLabel(.search)
+                if !search.isEmpty {
+                    Button { search = "" } label: {
+                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 12).frame(minHeight: 46)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14))
+        }
+        if let recent { recentCard(recent) }
+        if !remaining.isEmpty {
+            HStack {
+                Text(recent == nil ? "Saved estimates" : "Other estimates").font(.headline)
+                Spacer()
+                Text("\(remaining.count)").monospacedDigit()
+            }.foregroundStyle(.secondary)
+            ForEach(remaining) { job in jobRow(job) }
+        } else if recent == nil {
+            ContentUnavailableView.search(text: search)
+        }
+    }
+
+    private func recentCard(_ recent: RecentEstimate) -> some View {
+        let job = recent.job
+        let priced = recent.stage == .quote
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Last saved").font(.subheadline.bold())
+                Text(job.updated, style: .date).font(.caption)
+                Spacer()
+                options(job).tint(.white)
+            }.foregroundStyle(.white.opacity(0.85))
+            Button {
+                draft = EditorDraft(job: job, start: recent.stage)
+            } label: {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(job.title).font(.title2.bold())
+                    if !job.client.isEmpty {
+                        Text(job.client).font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                    }
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(priced ? "Client total" : "Quantities only")
+                                .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                            if priced {
+                                Text(dollars(recent.estimate.total)).font(.title.bold())
+                                    .lineLimit(1).minimumScaleFactor(0.65)
+                            }
+                            Text(recent.purchase).font(priced ? .subheadline : .title3.bold())
+                        }
+                        .monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+                        if !typeSize.isAccessibilitySize && job.lines.count == 1 {
+                            PourSketch(shape: job.shape).frame(width: 86, height: 64)
+                        }
+                    }
+                    if let last = job.revisions.last {
+                        Text("Last saved quote · \(last.label) · \(dollars(last.total))")
+                            .font(.footnote).foregroundStyle(.white.opacity(0.85))
+                    }
+                    HStack {
+                        Text(priced ? "Review quote" : "Add supply rate")
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.headline).foregroundStyle(Color(red: 1, green: 0.74, blue: 0.54))
+                    .frame(minHeight: 44)
+                }
+                .multilineTextAlignment(.leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if priced {
+                Divider().overlay(.white.opacity(0.32))
+                Button {
+                    draft = EditorDraft(job: job.rateTemplate(), reusedRates: true)
+                } label: {
+                    Label("New job with these rates", systemImage: "plus.circle")
+                        .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
+                }.buttonStyle(.plain)
+                .accessibilityHint("Opens a blank estimate with these rates and supplier terms.")
+            }
+        }
+        .foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 8)
+        .background(Color.planInk, in: RoundedRectangle(cornerRadius: 21))
+    }
+
+    private func options(_ job: Pour) -> some View {
+        Menu {
+            Button("Edit sections", systemImage: "pencil") { draft = EditorDraft(job: job) }
+            Button("Reuse rates", systemImage: "dollarsign.circle") {
+                draft = EditorDraft(job: job.rateTemplate(), reusedRates: true)
+            }
+            Button("Duplicate", systemImage: "plus.square.on.square") {
+                draft = EditorDraft(job: job.duplicateEstimate())
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) { deleting = job }
+        } label: {
+            Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel("Options for \(job.title)")
+    }
+
     private func jobRow(_ job: Pour) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(job.lines.count == 1 ? job.shape.rawValue : "\(job.lines.count) sections").font(.subheadline.bold()).foregroundStyle(Color.ember)
                 Spacer()
                 Text(job.updated, format: .dateTime.month(.abbreviated).day().year()).font(.caption).foregroundStyle(.secondary)
-                Menu {
-                    Button("Reuse rates", systemImage: "dollarsign.circle") { reuseRates(from: job) }
-                    Button("Duplicate", systemImage: "plus.square.on.square") {
-                        draft = EditorDraft(job: job.duplicateEstimate())
-                    }
-                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = job }
-                } label: {
-                    Image(systemName: "ellipsis").frame(width: 42, height: 36).contentShape(Rectangle())
-                }.accessibilityLabel("Job options")
+                options(job)
             }
             Button {
                 draft = EditorDraft(job: job)
@@ -331,29 +470,10 @@ struct JobShelf: View {
             .background(.white, in: RoundedRectangle(cornerRadius: 18))
     }
 
-    private func reuseRates(from source: Pour) {
-        // New job, no client, measurements, material counts or labor transferred.
-        var next = Pour()
-        if source.isExample { next.sampleOrigin = true }
-        next.contractor = source.contractor
-        next.logo = source.logo
-        next.units = source.units
-        next.supply = source.supply
-        next.yieldM3 = source.yieldM3
-        next.bulkPerM3 = source.bulkPerM3
-        next.bagCost = source.bagCost
-        next.deliveryCost = source.deliveryCost
-        next.minimumM3 = source.minimumM3
-        next.incrementM3 = source.incrementM3
-        next.barCost = source.barCost
-        next.panelCost = source.panelCost
-        next.markupPercent = source.markupPercent
-        draft = EditorDraft(job: next)
-    }
-
     private func read() {
         do {
             jobs = try store.load()
+            quick = QuickPour(units: RecentEstimate(jobs: jobs)?.job.units ?? .us)
             loaded = true
         } catch { issue = "Could not open your jobs. The original file is untouched. " + error.localizedDescription }
     }

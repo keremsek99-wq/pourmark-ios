@@ -8,6 +8,7 @@ enum ProCatalog {
     static let headline = "Compare the delivered cost."
     static let lead = "A lower price per yard can mean a bigger bill after delivery."
     static let points = ["Compare up to 10 ready-mix suppliers.","Factor in minimums, delivery and order increments.","Check the difference before changing your quote."]
+    static let nextStep = "Open a job with quantities, then choose Compare supplier bids in Costs."
     static let free = "Quantity estimates, bag comparisons, job costs and both PDF formats."
     static let data = "Jobs, addresses, company details and pricing stay on your device until you choose to share. Check the report type before exporting. Internal PDFs can include private costs."
     static let spanishPoints = ["Compare up to ten ready-mix suppliers.", "Include delivery, minimums and ordering steps.", "Review the price change before you apply it."]
