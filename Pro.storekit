@@ -1,0 +1,32 @@
+{
+  "identifier" : "3F6E9026",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "29.99",
+      "familyShareable" : false,
+      "internalID" : "815D40FE",
+      "localizations" : [
+        {
+          "description" : "Rank offers and apply supplier rates.",
+          "displayName" : "Supplier bids",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.keremsekerci.preview.pourmark.pro",
+      "referenceName" : "PourMark Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_billingGracePeriodEnabled" : false,
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "USA",
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 2,
+    "minor" : 0
+  }
+}
