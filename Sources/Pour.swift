@@ -186,6 +186,15 @@ struct Pour: Codable, Equatable, Identifiable {
     private var supplierBids: [SupplierBid]?
     // Optional so pre-history estimates keep decoding without a migration.
     var quoteHistory: QuoteHistory?
+    // Kept out of quote comparisons. Older files predate both markers.
+    var sampleOrigin: Bool?
+    var firstQuoteSaved: Bool?
+
+    var isExample: Bool {
+        if let sampleOrigin { return sampleOrigin }
+        return cleanTitle == "Cedar House" || cleanTitle == "Patio sample" ||
+            contractor == "Fieldstone Concrete" || bids.contains { $0.name.hasSuffix(" · sample") }
+    }
 
     // A revision contains only the terms that produced the estimate. The
     // history owns a pool of unique logos and the job owns the list of bids.
@@ -196,6 +205,8 @@ struct Pour: Codable, Equatable, Identifiable {
         copy.logo = nil
         copy.supplierBids = nil
         copy.quoteHistory = nil
+        copy.sampleOrigin = nil
+        copy.firstQuoteSaved = nil
         return copy
     }
 
@@ -204,6 +215,9 @@ struct Pour: Codable, Equatable, Identifiable {
         copy.id = UUID()
         copy.title = String(title.prefix(50)) + " copy"
         copy.quoteHistory = nil
+        if isExample { copy.sampleOrigin = true }
+        // Resaving an already priced copy isn't a newly completed takeoff.
+        if (rate ?? 0) > 0 || !revisions.isEmpty { copy.firstQuoteSaved = true }
         return copy
     }
 
@@ -212,6 +226,8 @@ struct Pour: Codable, Equatable, Identifiable {
         original.supplierBids = supplierBids
         original.quoteHistory = quoteHistory
         original.updated = updated
+        original.sampleOrigin = sampleOrigin
+        original.firstQuoteSaved = firstQuoteSaved
         self = original
     }
 
@@ -291,6 +307,7 @@ struct Pour: Codable, Equatable, Identifiable {
 
     static var example: Pour {
         var p = Pour()
+        p.sampleOrigin = true
         p.title = "Patio sample"
         p.first = 18 * p.units.metresPerLong
         p.second = 12 * p.units.metresPerLong

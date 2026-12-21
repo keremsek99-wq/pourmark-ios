@@ -2,6 +2,163 @@ import XCTest
 @testable import PourMark
 
 final class JobTests: XCTestCase {
+    func testQuickSlabShowsRealVolumeWithoutAssumingPricesOrSaving() throws {
+        let quick = QuickPour()
+        let first = try quick.estimateDraft()
+        let e = try first.estimate()
+        XCTAssertEqual(e.net / PourUnits.us.cubicMetresPerBagUnit, 40, accuracy: 1e-10)
+        XCTAssertEqual(e.order / PourUnits.us.cubicMetresPerBulk, 44.0 / 27, accuracy: 1e-10)
+        XCTAssertEqual(e.total, 0)
+        XCTAssertTrue(first.isExample)
+        XCTAssertTrue(first.title.isEmpty && first.client.isEmpty && first.contractor.isEmpty)
+        XCTAssertTrue(first.bids.isEmpty && first.revisions.isEmpty)
+        XCTAssertThrowsError(try first.checked())
+        XCTAssertNotEqual(first.id, try quick.estimateDraft().id)
+    }
+
+    func testQuickEachShapePreservesEditsAndItsOwnUnits() throws {
+        var quick = QuickPour()
+        let cubicFeet = PourUnits.us.cubicMetresPerBagUnit
+        quick.line.first = 5
+        quick.line.wastePercent = 6
+        let slab = quick.line
+        quick.kind = .footing
+        XCTAssertEqual(try quick.line.netM3() / cubicFeet, 20.0 * 16 * 8 / 144, accuracy: 1e-10)
+        quick.line.second = nil
+        quick.kind = .column
+        XCTAssertEqual(try quick.line.netM3() / cubicFeet, 2 * Double.pi, accuracy: 1e-10)
+        quick.line.second = 0.25
+        let column = try quick.estimateDraft()
+        XCTAssertEqual(column.shape, .column)
+        XCTAssertNil(column.depth)
+        XCTAssertFalse(column.isExample)
+        quick.kind = .footing
+        XCTAssertNil(quick.line.second)
+        XCTAssertThrowsError(try quick.estimateDraft())
+        quick.kind = .slab
+        XCTAssertEqual(quick.line, slab)
+    }
+
+    func testQuickRateAndMeasurementsSurviveSwitchingDisplayUnitsAndPricing() throws {
+        var quick = QuickPour()
+        quick.ratePerM3 = 135 / PourUnits.us.cubicMetresPerBulk
+        quick.includeRate = true
+        let original = try quick.estimateDraft().estimate()
+        XCTAssertEqual(original.concrete, 220)
+        XCTAssertEqual(original.total, 220)
+        quick.units = .metric
+        let metric = try quick.estimateDraft()
+        XCTAssertEqual(metric.units, .metric)
+        XCTAssertTrue(metric.isExample)
+        XCTAssertEqual(try metric.estimate(), original)
+        quick.includeRate = false
+        XCTAssertEqual(try quick.estimateDraft().estimate().total, 0)
+        quick.includeRate = true
+        XCTAssertEqual(try quick.estimateDraft().estimate(), original)
+    }
+
+    func testQuickIncompleteInputNeverFallsBackToPresetOrFreeSupply() throws {
+        var quick = QuickPour()
+        quick.line.depth = 0
+        XCTAssertThrowsError(try quick.estimateDraft())
+        quick.line.depth = 0.15
+        quick.line.wastePercent = 101
+        XCTAssertThrowsError(try quick.estimateDraft())
+        quick.line.wastePercent = 0
+        quick.includeRate = true
+        let invalidRates: [Double?] = [nil, 0, -1, Double.infinity]
+        for invalid in invalidRates {
+            quick.ratePerM3 = invalid
+            XCTAssertThrowsError(try quick.estimateDraft())
+        }
+    }
+
+    func testRealEstimateCompletesOnceAfterPricingEvenAfterRelaunchAndCopy() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = JobStore(directory: directory)
+        var quick = QuickPour()
+        quick.line.first = 5
+        var job = try quick.estimateDraft()
+        var jobs = try store.load()
+        XCTAssertTrue(jobs.isEmpty)
+        XCTAssertThrowsError(try store.save(job, in: &jobs))
+        XCTAssertTrue(jobs.isEmpty)
+        job.title = "Front walk"
+        XCTAssertFalse(try store.save(job, in: &jobs))
+        job.bulkPerM3 = 160
+        XCTAssertTrue(try store.save(job, in: &jobs))
+        XCTAssertFalse(try store.save(job, in: &jobs))
+        jobs = try store.load()
+        job.bulkPerM3 = 0
+        XCTAssertFalse(try store.save(job, in: &jobs))
+        job.bulkPerM3 = 160
+        XCTAssertFalse(try store.save(job, in: &jobs))
+        XCTAssertEqual(jobs.count, 1)
+        XCTAssertFalse(try store.save(job.duplicateEstimate(), in: &jobs))
+        XCTAssertEqual(jobs.count, 2)
+    }
+
+    func testExampleAndLegacySamplesNeverTriggerCompletion() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = JobStore(directory: directory)
+        var jobs: [Pour] = []
+        var quick = QuickPour()
+        quick.includeRate = true
+        quick.ratePerM3 = 160
+        var legacy = Pour.siteExample
+        legacy.sampleOrigin = nil
+        for var sample in [try quick.estimateDraft(), Pour.example, Pour.siteExample, legacy.duplicateEstimate()] {
+            sample.title = "Renamed"
+            sample.contractor = ""
+            XCTAssertFalse(try store.save(sample, in: &jobs))
+        }
+        let stored = try store.load()
+        XCTAssertEqual(stored.count, 4)
+        XCTAssertTrue(stored.allSatisfy { $0.isExample })
+    }
+
+    func testFailedWriteDoesNotReplaceJobsOrConsumeCompletion() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        try Data([1]).write(to: path)
+        let store = JobStore(directory: path)
+        let existing = Pour.siteExample
+        var jobs = [existing]
+        var quick = QuickPour()
+        quick.line.first = 4
+        var job = try quick.estimateDraft()
+        job.title = "Patio extension"
+        job.bulkPerM3 = 165
+        XCTAssertThrowsError(try store.save(job, in: &jobs))
+        XCTAssertEqual(jobs, [existing])
+        try FileManager.default.removeItem(at: path)
+        XCTAssertTrue(try store.save(job, in: &jobs))
+        XCTAssertEqual(try store.load().map(\.id), [job.id, existing.id])
+    }
+
+    func testSavingRevisionAndReturningToEditorCountsOnlyOnce() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = JobStore(directory: directory)
+        var jobs: [Pour] = []
+        var quick = QuickPour()
+        quick.line.first = 6
+        var job = try quick.estimateDraft()
+        job.title = "Garage floor"
+        job.bulkPerM3 = 155
+        let edited = try job.savingRevision { revision in
+            XCTAssertTrue(try store.save(revision, in: &jobs))
+        }
+        XCTAssertFalse(try store.save(edited, in: &jobs))
+        var loaded = try XCTUnwrap(store.load().first)
+        XCTAssertEqual(loaded.matchingLatestRevision?.number, 1)
+        try loaded.restoreRevision(1)
+        XCTAssertEqual(loaded.firstQuoteSaved, true)
+        XCTAssertFalse(try store.save(loaded, in: &jobs))
+    }
+
     func testOriginalSinglePourJSONStillLoads() throws {
         let json = """
         {

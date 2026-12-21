@@ -4,6 +4,7 @@ import SwiftUI
 struct PourCostsView: View {
     @Binding var job: Pour
     let estimate: Estimate?
+    @EnvironmentObject private var access: ProAccess
     @State private var comparingBids = false
     @State private var settingMargin = false
 
@@ -16,21 +17,24 @@ struct PourCostsView: View {
                         clearFocus()
                         comparingBids = true
                     } label: {
-                        HStack {
-                            Label("Compare supplier bids", systemImage: "truck.box")
-                                .font(.subheadline.bold())
-                            Spacer(minLength: 4)
-                            Text("Pro").bold().font(.caption).foregroundStyle(.white)
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "truck.box").font(.title3).foregroundStyle(Color.ember)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Compare supplier bids")
+                                    .font(.subheadline.bold()).foregroundStyle(Color.planInk)
+                                Text(bidHint(estimate))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            Text(access.rights.unlocked ? "Open" : "Pro")
+                                .bold().font(.caption).foregroundStyle(.white)
                                 .padding(.horizontal, 9).padding(.vertical, 4)
                                 .background(Color.planInk, in: Capsule())
-                        }.frame(minHeight: 40)
-                    }
+                        }.multilineTextAlignment(.leading).frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                     .sheet(isPresented: $comparingBids) {
                         ProGate { SupplierBidBoard(job: $job) }
                     }
-                } footer: {
-                    let volume = valueText(estimate.order / job.units.cubicMetresPerBulk)
-                    Text("See how minimums and delivery change the price of \(volume) \(job.units.bulk).")
                 }
             }
             rates
@@ -38,6 +42,26 @@ struct PourCostsView: View {
             margin
             if let e = estimate, (job.rate ?? 0) > 0 { breakdown(e) }
         }
+    }
+
+    private func bidHint(_ estimate: Estimate) -> String {
+        if !job.bids.isEmpty {
+            let count = job.bids.count
+            let label = count == 1 ? "1 saved bid" : "\(count) saved bids"
+            if job.isExample || access.rights.unlocked,
+               let difference = BidRanking(job: job).quotes.first?.savings, difference > 0 {
+                return "\(label) · The lowest delivered cost saves \(dollars(difference)) on supply."
+            }
+            return "\(label) · Review delivery fees and minimum orders for this job."
+        }
+        let scale = job.units.cubicMetresPerBulk
+        if job.supply == .bag {
+            return "Compare \(estimate.bags) bags against delivered ready-mix for this job."
+        }
+        if estimate.truckM3 > estimate.order + 0.000001 {
+            return "Your terms add \(valueText((estimate.truckM3 - estimate.order) / scale)) \(job.units.bulk) to the order. Compare delivered prices."
+        }
+        return "Compare up to 10 delivered prices for \(valueText(estimate.order / scale)) \(job.units.bulk)."
     }
 
     private var methods: some View {

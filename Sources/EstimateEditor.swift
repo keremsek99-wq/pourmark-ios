@@ -23,8 +23,9 @@ struct EstimateEditor: View {
     @State private var showHistory = false
     @Environment(\.dismiss) private var dismiss
 
-    init(initial: Pour, save: @escaping (Pour) throws -> Void) {
+    init(initial: Pour, startWithCosts: Bool = false, save: @escaping (Pour) throws -> Void) {
         _lastSaved = State(initialValue: initial)
+        _stage = State(initialValue: startWithCosts ? .costs : .measure)
         self.save = save
         _job = State(initialValue: initial)
     }
@@ -43,7 +44,14 @@ struct EstimateEditor: View {
                     Section { summary }.listRowInsets(EdgeInsets()).listRowBackground(Color.planInk)
                     switch stage {
                     case .measure: measure
-                    case .costs: PourCostsView(job: $job, estimate: estimate)
+                    case .costs:
+                        if lastSaved.cleanTitle.isEmpty {
+                            Section {
+                                TextField("Job name (required to save)", text: limited($job.title))
+                                    .submitLabel(.done)
+                            }
+                        }
+                        PourCostsView(job: $job, estimate: estimate)
                     case .quote: details
                     }
                 }
@@ -123,6 +131,10 @@ struct EstimateEditor: View {
                 Divider().overlay(.white.opacity(0.4))
                 Label(purchase(e), systemImage: job.supply == .truck ? "truck.box" : "shippingbox")
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
+                if job.isExample {
+                    Text("Started from an example · Check measurements and rates before sharing.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.85))
+                }
             }
         }.foregroundStyle(.white).padding(17)
     }
