@@ -2,49 +2,59 @@
 
 [![iOS tests](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml/badge.svg)](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml)
 
-SwiftUI · iPhone · iOS 17+ · 0.4.0
+SwiftUI · iPhone · iOS 17+ · 0.5.0 (5)
 
 PourMark combines concrete sections into one estimate. It handles US and metric dimensions, waste allowances, ready-mix minimums, order increments, bag yields and delivery charges.
 
-## Compare two quotes
+## Estimate a slab
 
-1. Select **Try Cedar House · 3 sections**. Open **Quote** and save **R01** at **$1,397.83**.
-2. In **Costs**, choose **Price by target margin**. Apply a 20% gross margin to the original cost of $1,215.50. The resulting quote is **$1,519.38**.
-3. Save **R02**. Open **Compare revisions** and preview the original R01 client PDF.
+1. On the opening calculator, select **Slab** and **US**. Replace the example dimensions with a length of 18 ft, width of 9 ft and thickness of 4 in. Set **Extra allowance** to 10%.
+2. The slab needs 2 yd³ net. Tap **Continue with 2.2 yd³** to open **Costs**. The quantity includes the allowance and precedes supplier minimums and rounding.
+3. Enter **Job name (required to save)**, choose **Ready-mix** and enter **Rate per yd³**. Add delivery or labor as needed. Tap **Quote details** to review the total, then **Save**.
 
-Estimates, target pricing, up to 20 revisions per job and both PDF formats are free. **Supplier bids** is the optional Pro feature. Compare up to ten ready-mix offers per job by delivered cost. Applying an offer changes the working estimate only after confirmation.
+On return, open a job under **Saved estimates** or tap **Quick pour** for a fresh calculation. Estimates, target pricing, up to 20 revisions per job and both PDF formats are free.
 
-Jobs stay on the device. Client PDFs show scope and pricing. Internal reports contain private costs and margins. Verify dimensions and supplier terms before ordering. Estimates use USD, exclude tax and cover one mix and delivery at a time.
+Jobs stay on the device. Client PDFs hide internal costs and markup. Check the report type before sharing. Each estimate covers one mix and delivery in USD before tax.
+
+## Try Supplier bids
+
+In **Costs**, tap **Compare supplier bids**. Switch between **Compare before delivery** and **Include delivery** to see why the lower unit price can lead to a higher delivered cost. The example is free. Tap **Continue free** to leave it.
+
+A one-time Pro purchase lets you compare up to ten ready-mix offers per job. Applying a bid to the working estimate requires confirmation.
 
 ## Run locally
 
 1. Open [PourMark.xcodeproj](PourMark.xcodeproj) in Xcode on macOS. Select the **PourMark** scheme and an iPhone simulator running iOS 17 or later.
 2. Press **⌘R** to run or **⌘U** to run the [XCTest suite](Tests).
-3. To test the one-time Pro purchase locally, check **Edit Scheme → Run → Options → StoreKit Configuration** and select [Pro.storekit](Pro.storekit). Use **Restore purchases** to check access after relaunch.
+3. To simulate the one-time purchase, open **Edit Scheme → Run → Options → StoreKit Configuration** and select [Pro.storekit](Pro.storekit). Use **Restore purchases** to check access after relaunch.
 
-For a separate Turkish browser demo, download [PourMark.html](preview/PourMark.html) and open it in a browser with JavaScript enabled. The demo and the iOS app have independent local data.
+Open the downloaded [Turkish browser demo](preview/PourMark.html) with JavaScript enabled. It stores data separately from the iOS app.
+
+## App Store review requests
+
+Only the first priced save of a job counts. Quantity-only saves, later revisions of an already priced job and jobs based on examples are excluded. The app checks eligibility when you close the editor.
+
+The [review logic](Sources/ProAccess.swift) requires four completions at least 30 seconds apart and 24 hours since the first. It waits for a quiet moment with no keyboard, modal or purchase in progress. Requests are limited to one per version, at least 120 days apart, and three per rolling year. StoreKit decides whether to show a prompt. TestFlight suppresses it.
 
 ## Checks
 
-Run `python3 tools/check.py` to validate the project and purchase configuration. GitHub Actions runs these checks and the XCTest suite on an iPhone simulator for pushes and pull requests to `main`.
+Run `python3 tools/check.py` to validate the project and StoreKit settings. Test the browser demo with `node --test tools/*.test.cjs` on Node.js 22+.
 
-With Node.js 22 or newer, run `node --test tools/*.test.cjs` for the browser demo tests. These tests use only built-in Node modules.
+On pushes and pull requests to `main`, the [iOS workflow](.github/workflows/ios-check.yml) runs both checks, verifies an unsigned iPhone Release archive and runs XCTest on a simulator. The `PourMark-launch` artifact keeps two screenshots for 14 days. `PourMark.png` shows first launch and `PourMark-pro.png` shows the Pro example. To open that screen directly, pass `--preview-pro` to a Debug build in Simulator.
 
 ## Release checks and internal testing
 
-The app uses `com.keremsekerci.pourmark` and a single non-consumable product, `com.keremsekerci.pourmark.pro`. Confirm the explicit identifier, App Store Connect record and purchase in the Apple team account before testing transactions. The local StoreKit catalog only affects Xcode's Debug launch.
+Before external testing, verify the app record for `com.keremsekerci.pourmark` and the non-consumable product `com.keremsekerci.pourmark.pro` in App Store Connect. Xcode’s local catalog applies only to Debug launches.
 
-The regular [iOS workflow](.github/workflows/ios-check.yml) builds an unsigned iPhone Release archive, checks its contents and runs simulator tests. The `PourMark-launch` artifact shows a fresh simulator launch and expires after 14 days. Signing credentials and distribution binaries are excluded from these artifacts.
-
-The separate [TestFlight workflow](.github/workflows/testflight.yml) runs manually on `main`. Restrict the `testflight` environment to `main` with a trusted reviewer before adding credentials. Use a current Apple Distribution identity and a separate App Store profile for this exact app.
+Run the [TestFlight workflow](.github/workflows/testflight.yml) manually on `main`. Restrict the `testflight` environment to `main` with a trusted reviewer before adding these credentials.
 
 | Environment secret | Value |
 | --- | --- |
-| `IOS_DIST_P12_BASE64` | Base64-encoded distribution certificate and private key in PKCS#12 format |
+| `IOS_DIST_P12_BASE64` | Apple Distribution certificate and private key as base64-encoded PKCS#12 |
 | `IOS_DIST_P12_PASSWORD` | Password for the PKCS#12 file |
-| `PROFILE_APP_BASE64` | Base64-encoded distribution provisioning profile matching this app and certificate |
+| `PROFILE_APP_BASE64` | Base64-encoded App Store provisioning profile for this app and certificate |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` | Team App Store Connect API key ID, issuer ID and base64-encoded private key for upload only |
 
-Start with `export-only` and an unused build number. The temporary runner verifies the signed archive, exports an IPA and discards it. Select `upload-internal` only when ready to send a build to Apple. It requests internal testing only. Check processing and tester access in App Store Connect. This workflow does not submit to App Review or invite testers.
+Use an unused build number. `export-only` verifies the signed archive, exports an IPA and discards it. `upload-internal` sends the build to Apple for internal testing. Check processing and manage testers in App Store Connect. The workflow neither invites testers nor submits to App Review.
 
 **First device check** — Use the three-section example, compare two bids and reopen the original quote PDF. Verify that the client PDF excludes private costs.
