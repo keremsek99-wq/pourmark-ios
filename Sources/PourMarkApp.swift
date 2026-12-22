@@ -184,6 +184,7 @@ struct JobShelf: View {
     @EnvironmentObject private var access: ProAccess
     @State private var paywall = false
     @State private var pricedAt: Date?
+    @State private var offerReady = false
     @State private var deleting: Pour?
     @State private var issue: String?
     @State private var loaded = false
@@ -277,14 +278,15 @@ struct JobShelf: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if loaded { actions }
+                if loaded { actions.proFirstOffer(ready: $offerReady, pitch: ProCatalog.firstQuote) }
             }
             .task { if !loaded { read() } }
-            .sheet(isPresented: $paywall) { ProPaywall() }
+            .sheet(isPresented: $paywall) { ProPaywall(pitch: ProCatalog.nextJob) }
             .fullScreenCover(item: $draft, onDismiss: {
                 if let pricedAt {
                     self.pricedAt = nil
                     ReviewMilestone.record(completions: [pricedAt])
+                    offerReady = true
                 }
             }) { current in
                 EstimateEditor(initial: current.job, start: current.start, reusedRates: current.reusedRates) { edited in
@@ -318,7 +320,7 @@ struct JobShelf: View {
     private var continueTitle: String {
         guard let order = try? quick.line.orderM3() else { return "Check measurements" }
         let amount = valueText(order / quick.units.cubicMetresPerBulk, to: 3)
-        return "Continue with \(amount) \(quick.units.bulk)"
+        return "Continue with \(amount) \(quick.units.bulk)" + (limited ? " · Pro" : "")
     }
 
     private var actions: some View {
@@ -339,7 +341,7 @@ struct JobShelf: View {
                 .accessibilityHint("Opens costs for this estimate. Nothing is saved yet.")
             }
             if calculatorActive {
-                Button("Start a blank estimate") {
+                Button(limited ? "Start a blank estimate · Pro" : "Start a blank estimate") {
                     clearFocus()
                     open(EditorDraft(job: Pour()))
                 }.font(.subheadline.bold()).tint(Color.planInk).frame(minHeight: 44)
