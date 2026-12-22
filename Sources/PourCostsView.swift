@@ -33,7 +33,7 @@ struct PourCostsView: View {
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     .sheet(isPresented: $comparingBids) {
-                        ProGate { SupplierBidBoard(job: $job) }
+                        ProGate(pitch: ProCatalog.bids) { SupplierBidBoard(job: $job) }
                     }
                 }
             }

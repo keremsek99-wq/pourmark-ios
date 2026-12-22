@@ -20,6 +20,13 @@ enum ProCatalog {
     static let spanishData = data
     static let privacyURL = "https://keremsek99-wq.github.io/privacy/pourmark.html"
     static let ink = Color.planInk
+
+    static let nextJob = ProPitch(headline: "Save your next job.",
+                                  lead: "Your three free jobs stay open. Pro saves every job with one payment.")
+    static let bids = ProPitch(headline: "Compare delivered prices.",
+                               lead: "Pro ranks up to 10 suppliers for this job, with minimums and delivery included.")
+    static let firstQuote = ProPitch(headline: "Your first quote is saved.",
+                                     lead: "Three jobs are free. Pro saves every job and compares supplier prices.")
     static let accent = Color.ember
 }
 

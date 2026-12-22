@@ -2,7 +2,7 @@
 
 [![iOS tests](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml/badge.svg)](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml)
 
-SwiftUI · iPhone · iOS 17+ · 0.7.0 (7)
+SwiftUI · iPhone · iOS 17+ · 0.8.0 (8)
 
 PourMark combines concrete sections into one estimate. It handles US and metric dimensions, waste allowances, ready-mix minimums, order increments, bag yields and delivery charges.
 
@@ -25,6 +25,8 @@ Jobs stay on the device. Client PDFs hide internal costs and markup. Check the r
 ## Try Supplier bids
 
 In **Costs**, tap **Compare supplier bids**. Switch between **Compare before delivery** and **Include delivery** to see why the lower unit price can lead to a higher delivered cost. The example is free. Tap **Continue free** to leave it.
+
+The Pro offer appears once, after the first priced quote is saved. **Continue free** returns to your jobs.
 
 A one-time Pro purchase (USD 19.99) removes the saved job limit and compares up to ten ready-mix offers per job. Applying a bid to the working estimate requires confirmation.
 
