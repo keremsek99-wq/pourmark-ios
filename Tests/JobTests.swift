@@ -490,4 +490,16 @@ final class JobTests: XCTestCase {
         job.lines = [huge, huge]
         XCTAssertThrowsError(try job.estimate())
     }
+
+    func testFreeEditionCountsOwnSavedJobsOnly() {
+        let own = (0..<3).map { index -> Pour in
+            var job = Pour()
+            job.title = "Job \(index)"
+            return job
+        }
+        XCTAssertFalse(JobStore.reachedLimit([], unlocked: false))
+        XCTAssertFalse(JobStore.reachedLimit(Array(own.prefix(2)) + [.siteExample, .example], unlocked: false))
+        XCTAssertTrue(JobStore.reachedLimit(own, unlocked: false))
+        XCTAssertFalse(JobStore.reachedLimit(own, unlocked: true))
+    }
 }

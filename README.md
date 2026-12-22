@@ -2,7 +2,7 @@
 
 [![iOS tests](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml/badge.svg)](https://github.com/keremsek99-wq/pourmark-ios/actions/workflows/ios-check.yml)
 
-SwiftUI · iPhone · iOS 17+ · 0.6.0 (6)
+SwiftUI · iPhone · iOS 17+ · 0.7.0 (7)
 
 PourMark combines concrete sections into one estimate. It handles US and metric dimensions, waste allowances, ready-mix minimums, order increments, bag yields and delivery charges.
 
@@ -18,7 +18,7 @@ The **Last saved** card opens the latest valid job made with your own measuremen
 
 Choose **New job with these rates** to start a separate estimate with the same units, prices, supplier terms and markup. Check delivery and minimums for the new site. Client and business details, logos, sections, labor, saved bids and revisions stay with the original. **Quick pour** starts fresh after a calculator job is saved, keeping only the unit system.
 
-Estimates, target pricing, up to 20 revisions per job and both PDF formats are free.
+The calculator and three saved jobs are free, including target pricing, up to 20 revisions per job and both PDF formats. Examples do not count.
 
 Jobs stay on the device. Client PDFs hide internal costs and markup. Check the report type before sharing. Each estimate covers one mix and delivery in USD before tax.
 
@@ -26,7 +26,7 @@ Jobs stay on the device. Client PDFs hide internal costs and markup. Check the r
 
 In **Costs**, tap **Compare supplier bids**. Switch between **Compare before delivery** and **Include delivery** to see why the lower unit price can lead to a higher delivered cost. The example is free. Tap **Continue free** to leave it.
 
-A one-time Pro purchase lets you compare up to ten ready-mix offers per job. Applying a bid to the working estimate requires confirmation.
+A one-time Pro purchase (USD 19.99) removes the saved job limit and compares up to ten ready-mix offers per job. Applying a bid to the working estimate requires confirmation.
 
 A pending approval stays visible when you close and reopen the offer during the session. If a request was declined, the recheck only looks for existing access. It does not initiate another purchase.
 
@@ -48,9 +48,11 @@ The [review logic](Sources/ProAccess.swift) requires four completions at least 3
 
 ## Checks
 
+`--preview-limit` opens the screen where the free edition ends.
+
 Run `python3 tools/check.py` to validate the project and StoreKit settings. Test the browser demo with `node --test tools/*.test.cjs` on Node.js 22+.
 
-On pushes and pull requests to `main`, the [iOS workflow](.github/workflows/ios-check.yml) runs both checks, verifies an unsigned iPhone Release archive and runs XCTest on a simulator. The `PourMark-launch` artifact keeps three screenshots for 14 days. `PourMark.png` shows first launch, `PourMark-return.png` shows a return visit and `PourMark-pro.png` shows the Pro example. To open that screen directly, pass `--preview-pro` to a Debug build in Simulator.
+On pushes and pull requests to `main`, the [iOS workflow](.github/workflows/ios-check.yml) runs both checks, verifies an unsigned iPhone Release archive and runs XCTest on a simulator. The `PourMark-launch` artifact keeps four screenshots for 14 days. `PourMark.png` shows first launch, `PourMark-return.png` shows a return visit and `PourMark-pro.png` shows the Pro example. To open that screen directly, pass `--preview-pro` to a Debug build in Simulator.
 
 ## Release checks and internal testing
 

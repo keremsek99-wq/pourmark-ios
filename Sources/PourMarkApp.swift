@@ -26,6 +26,13 @@ struct JobStore {
         self.file = directory.appendingPathComponent("PourMark-Jobs.json")
     }
 
+    /// Saved jobs in the free edition. Examples never count.
+    static let freeJobs = 3
+
+    static func reachedLimit(_ jobs: [Pour], unlocked: Bool) -> Bool {
+        !unlocked && jobs.filter { !$0.isExample }.count >= freeJobs
+    }
+
     func load() throws -> [Pour] {
         let bytes: Data
         do { bytes = try Data(contentsOf: file) }
@@ -174,6 +181,8 @@ struct JobShelf: View {
     @State private var jobs: [Pour] = []
     @State private var search = ""
     @State private var draft: EditorDraft?
+    @EnvironmentObject private var access: ProAccess
+    @State private var paywall = false
     @State private var pricedAt: Date?
     @State private var deleting: Pour?
     @State private var issue: String?
@@ -183,7 +192,7 @@ struct JobShelf: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private static let shelfStore: JobStore = {
         #if DEBUG && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains("--preview-return") {
+        if ProcessInfo.processInfo.arguments.contains(where: { $0 == "--preview-return" || $0 == "--preview-limit" }) {
             // Isolate every read, edit and delete from any saved simulator jobs.
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             let store = JobStore(directory: directory)
@@ -202,7 +211,12 @@ struct JobShelf: View {
             posts.title = "Garden gate"
             posts.updated = patio.updated.addingTimeInterval(-86400)
             posts.lines = [PourLine(shape: .column, first: 1, second: 0.3, count: 4)]
-            try? store.write([patio, posts])
+            var walk = posts
+            walk.id = UUID()
+            walk.title = "Side walk"
+            walk.lines = [PourLine(shape: .slab, first: 9, second: 1.2, depth: 0.1)]
+            let full = ProcessInfo.processInfo.arguments.contains("--preview-limit")
+            try? store.write(full ? [patio, posts, walk] : [patio, posts])
             return store
         }
         #endif
@@ -210,6 +224,15 @@ struct JobShelf: View {
     }()
     private var store: JobStore { Self.shelfStore }
     private var calculatorActive: Bool { loaded && (jobs.isEmpty || quickOpen) }
+
+    private var limited: Bool { JobStore.reachedLimit(jobs, unlocked: access.rights.unlocked) }
+
+    /// Ask before the work starts, never at Save. Saved jobs and examples stay open.
+    private func open(_ next: EditorDraft) {
+        let saved = jobs.contains { $0.id == next.job.id }
+        if limited && !saved && (!next.job.isExample || next.fromCalculator) { paywall = true }
+        else { draft = next }
+    }
 
     private var visible: [Pour] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -226,7 +249,7 @@ struct JobShelf: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if calculatorActive {
-                        LiveTakeoff(measure: $quick) { draft = EditorDraft(job: .siteExample) }
+                        LiveTakeoff(measure: $quick) { open(EditorDraft(job: .siteExample)) }
                     } else if !loaded {
                         Button("Reload saved jobs") { read() }.buttonStyle(.bordered)
                     } else {
@@ -257,6 +280,7 @@ struct JobShelf: View {
                 if loaded { actions }
             }
             .task { if !loaded { read() } }
+            .sheet(isPresented: $paywall) { ProPaywall() }
             .fullScreenCover(item: $draft, onDismiss: {
                 if let pricedAt {
                     self.pricedAt = nil
@@ -304,7 +328,7 @@ struct JobShelf: View {
                     clearFocus()
                     do {
                         let item = try quick.estimateDraft()
-                        draft = EditorDraft(job: item, start: .costs, fromCalculator: true)
+                        open(EditorDraft(job: item, start: .costs, fromCalculator: true))
                     } catch { issue = error.localizedDescription }
                 } label: {
                     Label(continueTitle, systemImage: "arrow.right")
@@ -317,14 +341,14 @@ struct JobShelf: View {
             if calculatorActive {
                 Button("Start a blank estimate") {
                     clearFocus()
-                    draft = EditorDraft(job: Pour())
+                    open(EditorDraft(job: Pour()))
                 }.font(.subheadline.bold()).tint(Color.planInk).frame(minHeight: 44)
             } else {
                 Button {
                     clearFocus()
-                    draft = EditorDraft(job: Pour())
+                    open(EditorDraft(job: Pour()))
                 } label: {
-                    Label("New estimate", systemImage: "plus")
+                    Label(limited ? "New estimate · Pro" : "New estimate", systemImage: "plus")
                         .font(.headline).frame(maxWidth: .infinity, minHeight: 35)
                 }.buttonStyle(.borderedProminent)
             }
@@ -359,6 +383,10 @@ struct JobShelf: View {
         } else if recent == nil {
             ContentUnavailableView.search(text: search)
         }
+        if limited && search.isEmpty {
+            ProLimitRow(title: "Three free jobs saved",
+                        detail: "Keep editing these and use the calculator for free. Pro saves every job.") { paywall = true }
+        }
     }
 
     private func recentCard(_ recent: RecentEstimate) -> some View {
@@ -372,7 +400,7 @@ struct JobShelf: View {
                 options(job).tint(.white)
             }.foregroundStyle(.white.opacity(0.85))
             Button {
-                draft = EditorDraft(job: job, start: recent.stage)
+                open(EditorDraft(job: job, start: recent.stage))
             } label: {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(job.title).font(.title2.bold())
@@ -411,7 +439,7 @@ struct JobShelf: View {
             if priced {
                 Divider().overlay(.white.opacity(0.32))
                 Button {
-                    draft = EditorDraft(job: job.rateTemplate(), reusedRates: true)
+                    open(EditorDraft(job: job.rateTemplate(), reusedRates: true))
                 } label: {
                     Label("New job with these rates", systemImage: "plus.circle")
                         .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
@@ -425,12 +453,12 @@ struct JobShelf: View {
 
     private func options(_ job: Pour) -> some View {
         Menu {
-            Button("Edit sections", systemImage: "pencil") { draft = EditorDraft(job: job) }
+            Button("Edit sections", systemImage: "pencil") { open(EditorDraft(job: job)) }
             Button("Reuse rates", systemImage: "dollarsign.circle") {
-                draft = EditorDraft(job: job.rateTemplate(), reusedRates: true)
+                open(EditorDraft(job: job.rateTemplate(), reusedRates: true))
             }
             Button("Duplicate", systemImage: "plus.square.on.square") {
-                draft = EditorDraft(job: job.duplicateEstimate())
+                open(EditorDraft(job: job.duplicateEstimate()))
             }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = job }
         } label: {
@@ -447,7 +475,7 @@ struct JobShelf: View {
                 options(job)
             }
             Button {
-                draft = EditorDraft(job: job)
+                open(EditorDraft(job: job))
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(job.title).font(.title3.bold())

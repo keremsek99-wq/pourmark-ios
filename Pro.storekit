@@ -3,13 +3,13 @@
   "nonRenewingSubscriptions" : [],
   "products" : [
     {
-      "displayPrice" : "29.99",
+      "displayPrice" : "19.99",
       "familyShareable" : false,
       "internalID" : "815D40FE",
       "localizations" : [
         {
-          "description" : "Rank offers and apply supplier rates.",
-          "displayName" : "Supplier bids",
+          "description" : "Save every job and compare supplier bids.",
+          "displayName" : "Unlimited jobs",
           "locale" : "en_US"
         }
       ],
