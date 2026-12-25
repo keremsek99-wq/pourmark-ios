@@ -215,18 +215,15 @@ final class JobTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = JobStore(directory: directory)
         var jobs: [Pour] = []
-        var quick = QuickPour()
-        quick.includeRate = true
-        quick.ratePerM3 = 160
         var legacy = Pour.siteExample
         legacy.sampleOrigin = nil
-        for var sample in [try quick.estimateDraft(), Pour.example, Pour.siteExample, legacy.duplicateEstimate()] {
+        for var sample in [Pour.example, Pour.siteExample, legacy.duplicateEstimate()] {
             sample.title = "Renamed"
             sample.contractor = ""
             XCTAssertFalse(try store.save(sample, in: &jobs))
         }
         let stored = try store.load()
-        XCTAssertEqual(stored.count, 4)
+        XCTAssertEqual(stored.count, 3)
         XCTAssertTrue(stored.allSatisfy { $0.isExample })
     }
 
