@@ -43,7 +43,12 @@ class JourneyCase: XCTestCase {
     }
 
     func scroll(to element: XCUIElement, _ note: String) -> XCUIElement {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        // Short drags. A full swipe can fling past the field.
+        for _ in 0..<20 where !(element.exists && element.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.45)),
+                       withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
         XCTAssertTrue(element.exists && element.isHittable, "Not reachable: " + note)
         return element
     }
@@ -103,7 +108,7 @@ final class FirstVisitUITests: JourneyCase {
         capture("offer")
         offer.tap()
         XCTAssertTrue(offer.waitForNonExistence(timeout: 5))
-        let saved = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Back patio'")).firstMatch
+        let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back patio'")).firstMatch
         wait(saved, "saved job")
 
         // The job survives a restart and the offer stays away.
@@ -137,7 +142,7 @@ final class StoreShotsUITests: JourneyCase {
 
         app.launchArguments = ["--preview-store"]
         app.launch()
-        let job = wait(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Backyard patio'")).firstMatch, "store job", 20)
+        let job = wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Backyard patio'")).firstMatch, "store job", 20)
         Thread.sleep(forTimeInterval: 1)
         capture("job")
         job.tap()
