@@ -107,11 +107,24 @@ final class JobTests: XCTestCase {
         XCTAssertEqual(e.net / PourUnits.us.cubicMetresPerBagUnit, 40, accuracy: 1e-10)
         XCTAssertEqual(e.order / PourUnits.us.cubicMetresPerBulk, 44.0 / 27, accuracy: 1e-10)
         XCTAssertEqual(e.total, 0)
-        XCTAssertTrue(first.isExample)
+        XCTAssertFalse(first.isExample)
         XCTAssertTrue(first.title.isEmpty && first.client.isEmpty && first.contractor.isEmpty)
         XCTAssertTrue(first.bids.isEmpty && first.revisions.isEmpty)
         XCTAssertThrowsError(try first.checked())
         XCTAssertNotEqual(first.id, try quick.estimateDraft().id)
+    }
+
+    func testPricedJobAtThePresetSizeIsTheUsersOwn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = JobStore(directory: folder)
+        var job = try QuickPour().estimateDraft()
+        job.title = "Back patio"
+        job.bulkPerM3 = 150 / job.units.cubicMetresPerBulk
+        var jobs: [Pour] = []
+        XCTAssertTrue(try store.save(job, in: &jobs))
+        XCTAssertEqual(RecentEstimate(jobs: jobs)?.job.title, "Back patio")
+        XCTAssertFalse(try store.save(jobs[0], in: &jobs))
     }
 
     func testQuickEachShapePreservesEditsAndItsOwnUnits() throws {
@@ -147,7 +160,7 @@ final class JobTests: XCTestCase {
         quick.units = .metric
         let metric = try quick.estimateDraft()
         XCTAssertEqual(metric.units, .metric)
-        XCTAssertTrue(metric.isExample)
+        XCTAssertFalse(metric.isExample)
         XCTAssertEqual(try metric.estimate(), original)
         quick.includeRate = false
         XCTAssertEqual(try quick.estimateDraft().estimate().total, 0)

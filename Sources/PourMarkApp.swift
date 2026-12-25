@@ -134,7 +134,9 @@ struct QuickPour {
         var job = Pour()
         job.units = units
         job.lines = [line]
-        if sampleSize { job.sampleOrigin = true }
+        // The preset is a common real size. Once someone names and prices it,
+        // it is their job, so only the ready-made house stays an example.
+        job.sampleOrigin = false
         if includeRate {
             guard let ratePerM3, ratePerM3.isFinite, ratePerM3 > 0 else { throw PourError.price }
             job.bulkPerM3 = ratePerM3
