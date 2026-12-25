@@ -204,7 +204,11 @@ struct NumberLine: View {
                     .foregroundStyle(value == nil ? Color.red : Color.planInk)
                     .frame(minWidth: 60, maxWidth: 145)
                     .accessibilityLabel("\(label) in \(unit)")
-                    .onChange(of: focused) { _, now in if !now && value != nil { editing = nil } }
+                    .onChange(of: focused) { _, now in
+                        // A zero in front of or behind new digits would change the price tenfold.
+                        if now { if value == 0 { editing = "" } }
+                        else if value != nil { editing = nil }
+                    }
                     .onChange(of: scale) { _, _ in editing = nil; focused = false }
                 Text(unit).font(.subheadline).foregroundStyle(.secondary).fixedSize()
             }

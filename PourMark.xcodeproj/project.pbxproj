@@ -170,11 +170,25 @@
 			path = PourMarkTests.xctest;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
+		B10000000000000000000001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "UITests/FirstVisitUITests.swift";
+			sourceTree = "<group>";
+		};
+		B10000000000000000000002 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = PourMarkUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 		A1000000000000000000001C = {
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000001A,
 				A1000000000000000000001B,
+				B10000000000000000000002,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -221,6 +235,7 @@
 				A10000000000000000000015,
 				A10000000000000000000016,
 				A10000000000000000000017,
+				B10000000000000000000001,
 			);
 			name = Tests;
 			sourceTree = "<group>";
@@ -315,6 +330,7 @@
 			targets = (
 				A1000000000000000000003E,
 				A1000000000000000000004F,
+				B10000000000000000000007,
 			);
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
@@ -325,6 +341,10 @@
 						CreatedOnToolsVersion = 16.0;
 					};
 					A1000000000000000000004F = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = A1000000000000000000003E;
+					};
+					B10000000000000000000007 = {
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = A1000000000000000000003E;
 					};
@@ -651,6 +671,103 @@
 				A1000000000000000000004C,
 				A1000000000000000000004D,
 				A1000000000000000000004E,
+			);
+		};
+		B10000000000000000000003 = {
+			isa = PBXBuildFile;
+			fileRef = B10000000000000000000001;
+		};
+		B10000000000000000000004 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000003,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000005 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000006 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000008 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000026;
+			proxyType = 1;
+			remoteGlobalIDString = A1000000000000000000003E;
+			remoteInfo = PourMark;
+		};
+		B10000000000000000000009 = {
+			isa = PBXTargetDependency;
+			target = A1000000000000000000003E;
+			targetProxy = B10000000000000000000008;
+		};
+		B1000000000000000000000A = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_BUNDLE_IDENTIFIER = com.keremsekerci.pourmark.uitests;
+				TEST_TARGET_NAME = PourMark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+			};
+		};
+		B1000000000000000000000B = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_BUNDLE_IDENTIFIER = com.keremsekerci.pourmark.uitests;
+				TEST_TARGET_NAME = PourMark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+			};
+		};
+		B1000000000000000000000C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1000000000000000000000A,
+				B1000000000000000000000B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B10000000000000000000007 = {
+			isa = PBXNativeTarget;
+			name = PourMarkUITests;
+			productName = PourMarkUITests;
+			productReference = B10000000000000000000002;
+			productType = "com.apple.product-type.bundle.ui-testing";
+			buildConfigurationList = B1000000000000000000000C;
+			buildRules = (
+			);
+			dependencies = (
+				B10000000000000000000009,
+			);
+			buildPhases = (
+				B10000000000000000000004,
+				B10000000000000000000005,
+				B10000000000000000000006,
 			);
 		};
 	};
