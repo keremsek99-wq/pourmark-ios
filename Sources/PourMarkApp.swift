@@ -134,7 +134,9 @@ struct QuickPour {
         var job = Pour()
         job.units = units
         job.lines = [line]
-        if sampleSize { job.sampleOrigin = true }
+        // The preset is a common real size. Once someone names and prices it,
+        // it is their job, so only the ready-made house stays an example.
+        job.sampleOrigin = false
         if includeRate {
             guard let ratePerM3, ratePerM3.isFinite, ratePerM3 > 0 else { throw PourError.price }
             job.bulkPerM3 = ratePerM3
@@ -193,10 +195,14 @@ struct JobShelf: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private static let shelfStore: JobStore = {
         #if DEBUG && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains(where: { $0 == "--preview-return" || $0 == "--preview-limit" }) {
+        if ProcessInfo.processInfo.arguments.contains(where: { $0 == "--preview-return" || $0 == "--preview-limit" || $0 == "--preview-store" }) {
             // Isolate every read, edit and delete from any saved simulator jobs.
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             let store = JobStore(directory: directory)
+            if ProcessInfo.processInfo.arguments.contains("--preview-store") {
+                try? store.write([storeJob()])
+                return store
+            }
             var patio = Pour()
             patio.title = "Courtyard slab"
             patio.client = "Westfield Studio"
@@ -223,6 +229,32 @@ struct JobShelf: View {
         #endif
         return JobStore()
     }()
+    #if DEBUG && targetEnvironment(simulator)
+    /// Fictional names and prices for the App Store screens.
+    private static func storeJob() -> Pour {
+        var job = Pour()
+        let yard = job.units.cubicMetresPerBulk, foot = job.units.metresPerLong, inch = job.units.metresPerShort
+        job.sampleOrigin = false
+        job.firstQuoteSaved = true
+        job.title = "Backyard patio"
+        job.client = "Morgan Ellis"
+        job.contractor = "Ridgeway Concrete"
+        job.lines = [PourLine(name: "Patio", first: 24 * foot, second: 16 * foot, depth: 4 * inch)]
+        job.bulkPerM3 = 160 / yard
+        job.minimumM3 = 3 * yard
+        job.incrementM3 = 0.25 * yard
+        job.deliveryCost = 95
+        job.laborCost = 1450
+        job.markupPercent = 20
+        for bid in [SupplierBid(name: "North Ready Mix", rate: 145 / yard, minimum: 6 * yard,
+                                increment: 0.5 * yard, delivery: 180),
+                    SupplierBid(name: "South Concrete", rate: 158 / yard, minimum: 3 * yard,
+                                increment: 0.25 * yard, delivery: 0)] {
+            try? job.saveBid(bid)
+        }
+        return job
+    }
+    #endif
     private var store: JobStore { Self.shelfStore }
     private var calculatorActive: Bool { loaded && (jobs.isEmpty || quickOpen) }
 

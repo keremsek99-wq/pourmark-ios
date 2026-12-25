@@ -218,17 +218,22 @@ private struct QuoteReport {
         line("Scope", 42, y, 528, 13, .bold, ink)
         let bars = Int(job.bars ?? 0)
         let panels = Int(job.panels ?? 0)
-        let materials = "Rebar pieces   \(bars)      /      Formwork panels   \(panels)"
-        line(materials, 42, y + 23, 528, 11, .medium, ink)
+        // A client copy lists only materials that are part of the job.
+        let materials = [bars > 0 ? "Rebar pieces   \(bars)" : nil,
+                         panels > 0 ? "Formwork panels   \(panels)" : nil].compactMap { $0 }
+        if !materials.isEmpty {
+            line(materials.joined(separator: "      /      "), 42, y + 23, 528, 11, .medium, ink)
+        }
+        let rules = materials.isEmpty ? y + 23 : y + 44
         let ruleText = job.supply == .truck
             ? "The order includes any extra volume required by the supplier’s minimum and batch size."
             : "The order uses a yield of \(bagYield) per bag, rounded up to whole bags after combining all sections."
-        line(ruleText, 42, y + 44, 528, 10, .regular, muted)
+        line(ruleText, 42, rules, 528, 10, .regular, muted)
         line("One mix and one order. Volumes are added as entered, with no deduction for overlaps.",
-             42, y + 60, 528, 10, .regular, muted)
+             42, rules + 16, 528, 10, .regular, muted)
         let note = priced ? "Tax is excluded. Confirm dimensions and material quantities before ordering."
                           : "This document lists quantities only. Confirm dimensions and material quantities before ordering."
-        line(note, 42, y + 76, 528, 10, .regular, muted)
+        line(note, 42, rules + 32, 528, 10, .regular, muted)
     }
 
     private func costs(at y: CGFloat) {
