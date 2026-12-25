@@ -42,13 +42,14 @@ Quantities and prices are estimates based on the numbers you enter. PourMark doe
 
 | # | Frame | Screen |
 |---|---|---|
-| 1 | Cheapest yard? Not always. | bids |
+| 1 | Cheapest yard price? | bids |
 | 2 | Know what to order | calculator |
-| 3 | Set your margin | margin |
+| 3 | Price for your margin | margin |
 | 4 | Send a clean quote | pdf |
-| 5 | Every job, ready | job |
+| 5 | Reuse your rates | job |
 
-Run the `App Store screens` workflow to capture them. Names and prices are fictional.
+`python3 store/render.py <folder>` renders 1320 x 2868 frames from `frames.html`.
+Run the `App Store screens` workflow to capture the screens again. Names and prices are fictional.
 The sample job is 24 x 16 ft, 4 in thick, 10% allowance: 5.21 yd³ needed.
 
 | Supplier | Rate | Billed | Delivery | Delivered cost |
