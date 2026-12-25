@@ -43,13 +43,17 @@ class JourneyCase: XCTestCase {
     }
 
     func scroll(to element: XCUIElement, _ note: String) -> XCUIElement {
-        // Short drags. A full swipe can fling past the field.
-        for _ in 0..<20 where !(element.exists && element.isHittable) {
+        // Short drags. A full swipe can fling past the field. Rows behind the
+        // bottom bar count as hittable, so they must also sit above it.
+        func ready() -> Bool {
+            element.exists && element.isHittable && element.frame.maxY < app.frame.height * 0.85
+        }
+        for _ in 0..<20 where !ready() {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.45)),
                        withVelocity: .slow, thenHoldForDuration: 0.1)
         }
-        XCTAssertTrue(element.exists && element.isHittable, "Not reachable: " + note)
+        XCTAssertTrue(ready(), "Not reachable: " + note)
         return element
     }
 
